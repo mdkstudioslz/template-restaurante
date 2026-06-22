@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Contador de Acessos - Tempero Nordestino</title>
+    <link rel="stylesheet" href="../index.css">
+    <link rel="icon" type="image/png" href="../logo-tempero-nordestino.png" />
+    <style>
+        /* estilizacao de eyes icones de senha */
+        .password-wrapper {
+          position: relative;
+        }
+
+        .toggle-password {
+          position: absolute;
+          right: 16px;
+          top: 40%;
+          transform: translateY(-50%);
+          width: 22px;
+          height: 22px;
+          cursor: pointer;
+          opacity: 0.8;
+        }
+
+        .toggle-password:hover {
+          opacity: 1;
+        }
+        /* estilizacao do modal de login */
+        /* OVERLAY */
+        .auth-overlay {
+          position: fixed;
+          inset: 0;
+          background: #d66b1f;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          z-index: 99999;
+        }
+
+        /* CAIXA */
+        .auth-box {
+          background: #b85a17;
+          padding: 28px;
+          border-radius: 18px;
+          width: 100%;
+          max-width: 340px;
+          text-align: center;
+          box-shadow: 0 10px 25px rgba(0,0,0,0.35);
+        }
+
+        /* LOGO */
+        .auth-logo {
+          width: 120px;
+          margin: 0 auto 10px;
+        }
+
+        /* TÍTULO */
+        .auth-box h2 {
+          color: #fff;
+          font-family: Bahiana, sans-serif;
+          font-size: 28px;
+          margin-bottom: 20px;
+        }
+
+        /* INPUT */
+        .auth-box input {
+          width: 100%;
+          padding: 12px;
+          border-radius: 10px;
+          border: none;
+          margin-bottom: 14px;
+          outline: none;
+        }
+
+        /* BOTÃO */
+        .auth-box button {
+          width: 100%;
+          padding: 12px;
+          border-radius: 999px;
+          background: #fff;
+          color: #b85a17;
+          font-weight: bold;
+          cursor: pointer;
+          position: relative;
+        }
+
+        /* LOADING NO BOTÃO */
+        .auth-box button.loading {
+          pointer-events: none;
+          opacity: 0.8;
+        }
+
+        .auth-box button.loading::after {
+          content: "";
+          width: 16px;
+          height: 16px;
+          border: 2px solid #b85a17;
+          border-top-color: transparent;
+          border-radius: 50%;
+          animation: spin 0.8s linear infinite;
+          position: absolute;
+          right: 20px;
+          top: 50%;
+          transform: translateY(-50%);
+        }
+
+        /* ERRO */
+        .auth-error {
+          color: #fff;
+          font-size: 13px;
+          margin-top: 10px;
+        }
+
+        /*------------------------------*/
+        /* LOADING NO BOTÃO */
+        #btn-atualizar.loading {
+            pointer-events: none;
+            opacity: 0.7;
+            position: relative;
+        }
+
+        button{
+          border: none;
+        }
+
+        #btn-atualizar.loading::after {
+            content: "";
+            width: 16px;
+            height: 16px;
+            border: 2px solid #fffefd;
+            border-top-color: transparent;
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+            position: absolute;
+            right: -30px;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+
+        @keyframes spin {
+            from { transform: translateY(-50%) rotate(0deg); }
+            to   { transform: translateY(-50%) rotate(360deg); }
+        }
+
+      #toast {
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        background: rgba(255, 255, 255, 0.95);
+        color: #333;
+        padding: 14px 18px;
+        border-radius: 10px;
+        box-shadow: 0 4px 10px rgba(0,0,0,0.25);
+        font-size: 14px;
+        opacity: 0;
+        pointer-events: none;
+        transform: translateY(-10px);
+        transition: all 0.4s ease;
+        max-width: 260px;
+        z-index: 9999;
+      }
+
+      #toast.show {
+        opacity: 1;
+        pointer-events: all;
+        transform: translateY(0);
+      }
+    </style>
+    <script>
+    document.addEventListener("DOMContentLoaded", () => {
+
+      const togglePassword = document.getElementById("toggle-password");
+      const passwordInput = document.getElementById("auth-password");
+
+      togglePassword.addEventListener("click", () => {
+        const isPassword = passwordInput.type === "password";
+
+        passwordInput.type = isPassword ? "text" : "password";
+
+        togglePassword.src = isPassword
+          ? "../visivel.png"
+          : "../olho.png";
+
+        togglePassword.alt = isPassword
+          ? "Ocultar senha"
+          : "Mostrar senha";
+      });
+
+      // -----------------------------
+      // AUTH FAKE
+      // -----------------------------
+      const AUTH_KEY = "auth-ok";
+      const FAKE_USER = "admin";
+      const FAKE_PASSWORD = "admin@2025";
+
+      const modal = document.getElementById("auth-modal");
+      const btnLogin = document.getElementById("btn-login");
+      const inputUser = document.getElementById("auth-user");
+      const inputPassword = document.getElementById("auth-password");
+      const errorMsg = document.getElementById("auth-error");
+
+
+      // Se já estiver autenticado
+      sessionStorage.removeItem(AUTH_KEY);
+      if (sessionStorage.getItem(AUTH_KEY)) {
+        modal.style.display = "none";
+        fetchAcessos();
+      }
+
+      btnLogin.addEventListener("click", () => {
+        errorMsg.textContent = "";
+        btnLogin.classList.add("loading");
+        btnLogin.textContent = "Verificando...";
+
+        setTimeout(() => {
+          const userOk = inputUser.value === FAKE_USER;
+          const passOk = inputPassword.value === FAKE_PASSWORD;
+
+          if (userOk && passOk) {
+            sessionStorage.setItem(AUTH_KEY, "true");
+            modal.style.display = "none";
+            fetchAcessos();
+          } else {
+            errorMsg.textContent = "Usuário ou senha inválidos";
+          }
+
+          btnLogin.classList.remove("loading");
+          btnLogin.textContent = "Acessar";
+        }, 1000);
+      });
+
+      // -----------------------------
+      // CONFIG DA API
+      // -----------------------------
+      const API_URL = "https://starBlinkinsightsv1.starblink.com.br/api/acessos";
+
+      // -----------------------------
+      // TOAST
+      // -----------------------------
+      function showToast(msg) {
+        const toast = document.getElementById("toast");
+        toast.innerHTML = msg;
+        toast.classList.add("show");
+        setTimeout(() => toast.classList.remove("show"), 6000);
+      }
+
+      [inputUser, inputPassword].forEach(input => {
+        input.addEventListener("keypress", e => {
+          if (e.key === "Enter") btnLogin.click();
+        });
+      });
+
+      // -----------------------------
+      // FORMATAR DATA
+      // -----------------------------
+      function formatarData() {
+        return new Date().toLocaleString("pt-BR", {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          day: "2-digit",
+          month: "2-digit",
+          year: "numeric",
+        });
+      }
+
+      // -----------------------------
+      // ATUALIZAR TELA
+      // -----------------------------
+      function atualizarTela(dados) {
+        document.getElementById("total-visitas").textContent = dados.total;
+        document.getElementById("visitas-hoje").textContent = dados.hoje;
+        document.getElementById("visitas-semana").textContent = dados.semana;
+        document.getElementById("visitas-mes").textContent = dados.mes;
+        document.getElementById("visitas-ativos").textContent = dados.ativos;
+
+        document.getElementById("ultima-atualizacao").textContent =
+          "Última atualização: " + formatarData();
+      }
+
+      // -----------------------------
+      // FETCH ACESSOS
+      // -----------------------------
+      async function fetchAcessos(isManual = false) {
+        const btn = document.getElementById("btn-atualizar");
+
+        if (isManual) {
+          btn.classList.add("loading");
+          btn.textContent = "Atualizando...";
+        }
+
+        try {
+          const response = await fetch(API_URL, {
+            headers: {
+              "Content-Type": "application/json",
+              "x-api-key": "266db2ddfdc45b291d113b40c413a936e22badd8a66daae38859018d13370150",
+            },
+          });
+
+          const data = await response.json();
+          atualizarTela(data);
+
+        } catch (err) {
+          showToast("❌ Erro ao carregar dados");
+        } finally {
+          if (isManual) {
+            btn.classList.remove("loading");
+            btn.textContent = "Atualizar agora";
+          }
+        }
+      }
+
+      // -----------------------------
+      // BOTÃO ATUALIZAR
+      // -----------------------------
+      document.getElementById("btn-atualizar").addEventListener("click", () => {
+        fetchAcessos(true);
+      });
+
+});
+</script>
+
+</head>
+<body>
+
+    <!-- TOAST -->
+    <div id="toast"></div>
+
+    <div id="access-counter" class="min-h-screen flex justify-center items-center bg-primary py-10">
+        <div class="bg-tertiary text-white rounded-2xl p-6 w-full max-w-sm shadow-xl text-center">
+
+            <!-- LOGO -->
+            <div class="mb-4">
+              <a  title="Home" href="https://www.temperonordestino.com.br">
+                <img
+                    id="counter-logo"
+                    src="../logo-tempero-nordestino.png"
+                    alt="Logo"
+                    class="mx-auto w-32 mb-2"
+                />
+              </a>
+            </div>
+
+            <h1 class="text-5xl bahiana-regular tracking-wide mb-6">
+            CONTADOR DE ACESSOS
+            </h1>
+
+            <!-- TOTAL DE VISITAS -->
+            <div class="bg-white text-secondary rounded-xl p-6 shadow mb-6">
+              <h2 class="text-xl font-bold mb-2">Total de Visitas</h2>
+              <p id="total-visitas" class="text-5xl font-bold">...</p>
+              <p class="text-sm mt-2">acessos a este site</p>
+            </div>
+
+            <!-- HOJE / SEMANA / MÊS / ATIVOS -->
+            <div class="grid grid-cols-2 sm:grid-cols-1 gap-4 mb-6">
+              <div class="bg-secondary rounded-xl p-4 shadow">
+                  <p class="text-lg font-semibold">Hoje</p>
+                  <p id="visitas-hoje" class="text-3xl font-bold">...</p>
+                  <p class="text-xs">acessos a este site</p>
+              </div>
+
+              <div class="bg-secondary rounded-xl p-4 shadow">
+                  <p class="text-lg font-semibold">Esta semana</p>
+                  <p id="visitas-semana" class="text-3xl font-bold">...</p>
+                  <p class="text-xs">acessos a este site</p>
+              </div>
+
+              <div class="bg-secondary rounded-xl p-4 shadow">
+                  <p class="text-lg font-semibold">Este mês</p>
+                  <p id="visitas-mes" class="text-3xl font-bold">...</p>
+                  <p class="text-xs">acessos a este site</p>
+              </div>
+
+              <div class="bg-secondary rounded-xl p-4 shadow">
+                  <p class="text-lg font-semibold">Ativos</p>
+                  <p id="visitas-ativos" class="text-3xl font-bold">...</p>
+                  <p class="text-xs">acessando a este site</p>
+              </div>
+            </div>
+
+            <!-- BOTÃO ATUALIZAR -->
+            <button
+              id="btn-atualizar"
+              class="bg-white text-secondary px-4 py-2 rounded-xl font-bold shadow mb-3 hover:bg-gray-200 transition"
+            >
+              Atualizar agora
+            </button>
+
+            <!-- LABEL -->
+            <p id="ultima-atualizacao" class="text-sm opacity-90">Última atualização: ...</p>
+
+        </div>
+    </div>
+
+    <footer class="bg-primary text-white text-xs py-14 px-3 relative w-full overflow-hidden">
+      <hr class="border-white opacity-40 mb-6" />
+
+      <div class="flex flex-col items-center justify-center gap-4 text-sm py-10" 
+      style="flex-wrap: wrap;"
+      >
+          <span>© 2025 Tempero Nordestino. Todos os direitos reservados.</span>
+          <a href="https://www.starblink.com.br"
+            target="_blank"
+            class="w-24 opacity-90 hover:opacity-100 duration-300">
+              <img src="../starblink-logo-white.png" width="100" alt="Logo StarBlink" />
+          </a>
+      </div>
+
+    </footer>
+</body>
+<!-- MODAL DE LOGIN -->
+<div id="auth-modal" class="auth-overlay">
+  <div class="auth-box">
+
+    <a title="Home" href="https://www.temperonordestino.com.br">
+      <img src="../logo-tempero-nordestino.png" alt="Logo" class="auth-logo" />
+    </a>
+
+    <h2>CONTADOR DE ACESSOS</h2>
+
+    <input
+      type="text"
+      id="auth-user"
+      placeholder="Usuário"
+    />
+    <div class="password-wrapper">
+      <input
+        type="password"
+        id="auth-password"
+        placeholder="Senha"
+      />
+
+      <img
+        src="../olho.png"
+        alt="Mostrar senha"
+        id="toggle-password"
+        class="toggle-password"
+      />
+    </div>
+
+    <button id="btn-login">
+      Acessar
+    </button>
+
+    <p id="auth-error" class="auth-error"></p>
+  </div>
+</div>
+</html>
